@@ -4,8 +4,10 @@ import {
   Button,
   Card,
   Field,
+  FilterChips,
   FilterField,
   PageHeader,
+  type FilterChipItem,
 } from "../../components/common"
 import { R } from "../authentication/access"
 import { dayKey } from "../../utils/demoTime"
@@ -108,6 +110,37 @@ export default function Reports({
     setTo("")
     // Work scope is an independent, account-specific choice; keep it intact.
   }
+  const activeChips: FilterChipItem[] = [
+    ...(query.trim()
+      ? [{ key: "query", label: "Từ khóa", value: query.trim(), onRemove: () => setQuery("") }]
+      : []),
+    ...(!status.startsWith("Tất cả")
+      ? [{ key: "status", label: "Trạng thái", value: status, onRemove: () => setStatus("Tất cả trạng thái") }]
+      : []),
+    ...(!behavior.startsWith("Tất cả")
+      ? [{ key: "behavior", label: "Loại", value: behavior, onRemove: () => setBehavior("Tất cả loại phản ánh") }]
+      : []),
+    ...(receiptFilter
+      ? [{
+          key: "receipt",
+          label: "Tiếp nhận",
+          value: receiptFilter === "pending" ? "Chờ cán bộ tiếp nhận" : "Đã xác nhận tiếp nhận",
+          onRemove: () => setReceiptFilter(""),
+        }]
+      : []),
+    ...(source
+      ? [{ key: "source", label: "Nguồn", value: source, onRemove: () => setSource("") }]
+      : []),
+    ...(area
+      ? [{ key: "area", label: "Địa bàn", value: area, onRemove: () => setArea("") }]
+      : []),
+    ...(from
+      ? [{ key: "from", label: "Từ ngày", value: from, onRemove: () => setFrom("") }]
+      : []),
+    ...(to
+      ? [{ key: "to", label: "Đến ngày", value: to, onRemove: () => setTo("") }]
+      : []),
+  ]
   return (
     <div className="page-stack reports-list-page">
       <PageHeader
@@ -283,6 +316,7 @@ export default function Reports({
           </FilterField>
         </div>
       </Card>
+      <FilterChips items={activeChips} onClearAll={resetFilters} />
       <Card className="table-card">
         <div className="table-summary">
           <span>

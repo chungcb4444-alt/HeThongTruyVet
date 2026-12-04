@@ -3,6 +3,13 @@ import type { CaseFile, Cluster } from "../../types/types"
 import { Button, Field, Modal } from "../../components/common"
 import { duplicateConsentKey, sameReportIds } from "./caseSources"
 
+export interface GraphCaseInheritedContext {
+  confirmedReportIds: string[]
+  entities: string[]
+  focusLabel?: string
+  suggestedNote: string
+}
+
 export default function CreateCaseModal({
   cluster,
   clusters,
@@ -10,6 +17,7 @@ export default function CreateCaseModal({
   reportCount,
   total,
   relatedCases,
+  inheritedContext,
   onOpenRelated,
   onClose,
   onCreate,
@@ -22,6 +30,7 @@ export default function CreateCaseModal({
   reportCount: number
   total: number
   relatedCases: CaseFile[]
+  inheritedContext?: GraphCaseInheritedContext | null
   onOpenRelated: (id: string) => void
   onClose: () => void
   onCreate: (value: {
@@ -30,12 +39,14 @@ export default function CreateCaseModal({
     priority: string
     clusterId: string
     reportIds: string[]
+    note?: string
     duplicateConsent?: string
   }) => boolean
 }) {
   const [name, setName] = useState(
     `Xác minh ${cluster.name.toLowerCase()} ${cluster.id}`,
   )
+  const [note, setNote] = useState(inheritedContext?.suggestedNote || "")
   const signature = duplicateConsentKey(cluster.id, reportIds, relatedCases)
   const hasDuplicate = relatedCases.some((c) =>
     sameReportIds(c.reportIds, reportIds),
@@ -43,6 +54,10 @@ export default function CreateCaseModal({
   const [acknowledged, setAcknowledged] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const submitLock = useRef(false)
+  useEffect(() => {
+    setName(`Xác minh ${cluster.name.toLowerCase()} ${cluster.id}`)
+    setNote(inheritedContext?.suggestedNote || "")
+  }, [cluster.id, cluster.name, inheritedContext])
   useEffect(() => {
     setAcknowledged(null)
   }, [signature])
@@ -57,6 +72,7 @@ export default function CreateCaseModal({
       priority: cluster.risk,
       clusterId: cluster.id,
       reportIds,
+      note: note.trim(),
       duplicateConsent: hasDuplicate ? acknowledged! : undefined,
     })
     if (!success) {
@@ -149,6 +165,33 @@ export default function CreateCaseModal({
       )}
       <Field label="Tên hồ sơ" required>
         <input value={name} onChange={(event) => setName(event.target.value)} />
+      </Field>
+      {inheritedContext && (
+        <div className="graph-inherited-box" aria-label="Ngữ cảnh kế thừa từ đồ thị">
+          <strong>Ngữ cảnh kế thừa từ đồ thị</strong>
+          <span>
+            {inheritedContext.confirmedReportIds.length} phản ánh đã xác nhận:{" "}
+            {inheritedContext.confirmedReportIds.join(", ") || "Chưa có"}
+          </span>
+          {!!inheritedContext.entities.length && (
+            <span>
+              Thực thể trọng tâm ({inheritedContext.entities.length}):{" "}
+              {inheritedContext.entities.slice(0, 6).join(", ")}
+              {inheritedContext.entities.length > 6 ? "..." : ""}
+            </span>
+          )}
+          {inheritedContext.focusLabel && (
+            <span>Đang chọn trên đồ thị: {inheritedContext.focusLabel}</span>
+          )}
+        </div>
+      )}
+      <Field label="Ghi chú khởi tạo hồ sơ">
+        <textarea
+          rows={3}
+          placeholder="Nhận định ban đầu hoặc thực thể cần xác minh..."
+          value={note}
+          onChange={(event) => setNote(event.target.value)}
+        />
       </Field>
       <p className="access-note">
         Hồ sơ mới chờ lãnh đạo phân công cán bộ xử lý. Mức ưu tiên ban đầu theo

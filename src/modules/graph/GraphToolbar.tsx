@@ -5,12 +5,14 @@ export default function GraphToolbar({
   selected,
   isolate,
   showLabels,
+  hasSavedLayout,
   zoomPercent,
   onQueryChange,
   onTypeChange,
   onGroupingChange,
   onToggleIsolate,
   onToggleLabels,
+  onResetLayout,
   onZoomBy,
   onFit,
 }: {
@@ -20,12 +22,14 @@ export default function GraphToolbar({
   selected: string
   isolate: boolean
   showLabels: boolean
+  hasSavedLayout: boolean
   zoomPercent: number
   onQueryChange: (value: string) => void
   onTypeChange: (value: string) => void
   onGroupingChange: (value: string) => void
   onToggleIsolate: () => void
   onToggleLabels: (checked: boolean) => void
+  onResetLayout: () => void
   onZoomBy: (delta: number) => void
   onFit: () => void
 }) {
@@ -72,6 +76,15 @@ export default function GraphToolbar({
         />
         Hiện nhãn
       </label>
+      <button
+        type="button"
+        className="btn btn-secondary"
+        disabled={!hasSavedLayout}
+        title="Đưa các nút đã kéo về vị trí mặc định"
+        onClick={onResetLayout}
+      >
+        Đặt lại bố cục
+      </button>
       <div className="zoom-actions">
         <button aria-label="Thu nhỏ" onClick={() => onZoomBy(-0.15)}>
           −

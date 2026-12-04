@@ -6,10 +6,11 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react"
 import type { Cluster, Report } from "../../types/types"
+import type { GraphCaseInheritedContext } from "../cases/CreateCaseModal"
 import { Button, Field, Modal, PageHeader } from "../../components/common"
 import { buildConnectedComponents } from "../../core/clustering"
 import { formatDateTime } from "../../utils/demoTime"
-import { sameEntity } from "../../utils/entity"
+import { getEntities, sameEntity } from "../../utils/entity"
 import GraphCanvas from "./GraphCanvas"
 import GraphInspector from "./GraphInspector"
 import GraphToolbar from "./GraphToolbar"
@@ -23,6 +24,51 @@ import { GRAPH_LINK_KEYS, selectGraphData } from "./graphSelectors"
 import "./linkGraph.css"
 
 export { selectGraphData }
+
+const GRAPH_LAYOUT_PREFIX = "scamgraph-graph-layout:"
+
+type NodeOffsets = Record<string, { x: number; y: number }>
+
+function readGraphLayout(clusterId: string): NodeOffsets {
+  try {
+    const raw = localStorage.getItem(`${GRAPH_LAYOUT_PREFIX}${clusterId}`)
+    if (!raw) return {}
+    const parsed = JSON.parse(raw) as unknown
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {}
+    const valid: NodeOffsets = {}
+    for (const [key, val] of Object.entries(parsed)) {
+      if (
+        val &&
+        typeof val === "object" &&
+        typeof (val as { x?: unknown }).x === "number" &&
+        Number.isFinite((val as { x: number }).x) &&
+        typeof (val as { y?: unknown }).y === "number" &&
+        Number.isFinite((val as { y: number }).y)
+      ) {
+        valid[key] = {
+          x: (val as { x: number }).x,
+          y: (val as { y: number }).y,
+        }
+      }
+    }
+    return valid
+  } catch {
+    return {}
+  }
+}
+
+function writeGraphLayout(clusterId: string, offsets: NodeOffsets) {
+  try {
+    const key = `${GRAPH_LAYOUT_PREFIX}${clusterId}`
+    if (!Object.keys(offsets).length) {
+      localStorage.removeItem(key)
+    } else {
+      localStorage.setItem(key, JSON.stringify(offsets))
+    }
+  } catch {
+    /* Ignore quota or storage restrictions. */
+  }
+}
 
 export default function LinkGraph({
   cluster,
@@ -49,7 +95,7 @@ export default function LinkGraph({
   onReport: (id: string) => void
   onAlert: () => void
   allowCreate?: boolean
-  onCreateCase: () => void
+  onCreateCase: (context?: GraphCaseInheritedContext) => void
   canLink: (report: Report) => boolean
   onLink: (id: string, confirm: boolean) => boolean
   onSelectCluster?: (id: string) => void
@@ -90,7 +136,16 @@ export default function LinkGraph({
   const [hover, setHover] = useState("")
   const [isolate, setIsolate] = useState(false)
   const [showLabels, setShowLabels] = useState(true)
-  const [offsets, setOffsets] = useState<Record<string, { x: number; y: number }>>({})
+  const [offsets, setOffsets] = useState<NodeOffsets>(() =>
+    readGraphLayout(cluster.id),
+  )
+  useEffect(() => {
+    setOffsets(loadMode ? {} : readGraphLayout(cluster.id))
+  }, [cluster.id, loadMode])
+  useEffect(() => {
+    if (loadMode) return
+    writeGraphLayout(cluster.id, offsets)
+  }, [cluster.id, loadMode, offsets])
   const [view, setView] = useState<View>({ x: 0, y: 0, w: 1000, h: CANVAS_H })
   const [size, setSize] = useState({ w: 1000, h: CANVAS_H })
   const [panning, setPanning] = useState(false)
@@ -510,7 +565,42 @@ export default function LinkGraph({
             <button
               className="btn btn-primary"
               disabled={loadMode}
-              onClick={onCreateCase}
+              onClick={() => {
+                if (loadMode) return
+                const allConfirmedInCluster = reports.filter(
+                  (r) => r.cluster === cluster.id,
+                )
+                const confirmedIds = allConfirmedInCluster.map((r) => r.id)
+                const confirmedEntities = getEntities(allConfirmedInCluster)
+                const entityLabels = [
+                  ...confirmedEntities.accounts.map((v) => `Tài khoản: ${v}`),
+                  ...confirmedEntities.phones.map((v) => `SĐT: ${v}`),
+                  ...confirmedEntities.websites.map((v) => `Website: ${v}`),
+                ]
+                const isConfirmedFocus = chosenEdge
+                  ? chosenEdge.status === "confirmed"
+                  : chosenNode
+                    ? chosenNode.reports.some((r) => r.cluster === cluster.id)
+                    : false
+                const focusLabel = isConfirmedFocus
+                  ? chosenEdge
+                    ? `${chosenEdge.from.title} → ${chosenEdge.to.title}`
+                    : chosenNode?.title
+                  : undefined
+                const noteParts = [
+                  `Kế thừa từ đồ thị cụm ${cluster.id} (${confirmedIds.length} phản ánh đã xác nhận: ${confirmedIds.join(", ") || "Chưa có"}).`,
+                  entityLabels.length
+                    ? `Thực thể đã xác nhận liên quan: ${entityLabels.slice(0, 8).join("; ")}.`
+                    : "",
+                  focusLabel ? `Trọng tâm đang chọn: ${focusLabel}.` : "",
+                ].filter(Boolean)
+                onCreateCase({
+                  confirmedReportIds: confirmedIds,
+                  entities: entityLabels,
+                  focusLabel,
+                  suggestedNote: noteParts.join(" "),
+                })
+              }}
             >
               Tạo hồ sơ từ cụm
             </button>
@@ -538,6 +628,7 @@ export default function LinkGraph({
         selected={selected}
         isolate={isolate}
         showLabels={showLabels}
+        hasSavedLayout={Object.keys(offsets).length > 0}
         zoomPercent={Math.round((size.w / view.w) * 100)}
         onQueryChange={(v) => {
           setQuery(v)
@@ -553,6 +644,10 @@ export default function LinkGraph({
         }}
         onToggleIsolate={() => setIsolate((v) => !v)}
         onToggleLabels={setShowLabels}
+        onResetLayout={() => {
+          setOffsets({})
+          if (!loadMode) writeGraphLayout(cluster.id, {})
+        }}
         onZoomBy={zoomBy}
         onFit={fit}
       />

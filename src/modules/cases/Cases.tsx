@@ -6,8 +6,10 @@ import {
   Card,
   DataTable,
   EmptyState,
+  FilterChips,
   FilterField,
   PageHeader,
+  type FilterChipItem,
 } from "../../components/common"
 import { formatDateTime } from "../../utils/demoTime"
 import { statusTone } from "../../utils/statusTone"
@@ -39,6 +41,26 @@ export default function Cases({
       (!reviewFilter ||
         (item.reportVersions?.at(-1)?.state || "Chưa trình") === reviewFilter),
   )
+  const resetFilters = () => {
+    setQuery("")
+    setStatus("Tất cả trạng thái")
+    setReceiptFilter("")
+    setReviewFilter("")
+  }
+  const activeChips: FilterChipItem[] = [
+    ...(query.trim()
+      ? [{ key: "query", label: "Từ khóa", value: query.trim(), onRemove: () => setQuery("") }]
+      : []),
+    ...(status !== "Tất cả trạng thái"
+      ? [{ key: "status", label: "Trạng thái", value: status, onRemove: () => setStatus("Tất cả trạng thái") }]
+      : []),
+    ...(receiptFilter
+      ? [{ key: "receipt", label: "Nhận xử lý", value: receiptFilter, onRemove: () => setReceiptFilter("") }]
+      : []),
+    ...(reviewFilter
+      ? [{ key: "review", label: "Báo cáo", value: reviewFilter, onRemove: () => setReviewFilter("") }]
+      : []),
+  ]
   return (
     <div className="page-stack">
       <PageHeader
@@ -129,6 +151,7 @@ export default function Cases({
           </select>
         </FilterField>
       </Card>
+      <FilterChips items={activeChips} onClearAll={resetFilters} />
       <Card className="table-card">
         <DataTable>
           <thead>

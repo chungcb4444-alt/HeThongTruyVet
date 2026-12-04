@@ -1,4 +1,4 @@
-import type { ReactNode } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import type { StaffAccount } from "../../types/types"
 import {
   R,
@@ -9,6 +9,24 @@ import AppearanceToggle from "./AppearanceToggle"
 import BrandMark from "./BrandMark"
 import Button from "./Button"
 import Field from "./Field"
+
+export interface GlobalSearchItem {
+  id: string
+  kind: "Phản ánh" | "Hồ sơ"
+  title: string
+  sub: string
+  searchText: string
+  onSelect: () => void
+}
+
+function normalizeSearchValue(value: string): string {
+  return value
+    .trim()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/gi, "d")
+    .toLowerCase()
+}
 
 const navItems: { screen: Screen; label: string; icon: string }[] = [
   { screen: "dashboard", label: "Tổng quan", icon: "TQ" },
@@ -26,6 +44,7 @@ export default function AppChrome({
   accounts,
   accountId,
   dirty,
+  searchItems = [],
   onNavigate,
   onSwitchAccount,
   onReset,
@@ -38,6 +57,7 @@ export default function AppChrome({
   accounts: StaffAccount[]
   accountId: string
   dirty: boolean
+  searchItems?: GlobalSearchItem[]
   onNavigate: (screen: Screen) => void
   onSwitchAccount: (id: string) => void
   onReset: () => void
@@ -45,6 +65,52 @@ export default function AppChrome({
   onFormDirty: () => void
   children: ReactNode
 }) {
+  const [searchQuery, setSearchQuery] = useState("")
+  const [searchOpen, setSearchOpen] = useState(false)
+  const searchRef = useRef<HTMLDivElement>(null)
+  const searchInputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    setSearchQuery("")
+    setSearchOpen(false)
+  }, [accountId])
+
+  useEffect(() => {
+    if (!searchItems.length) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey) return
+      const target = e.target as HTMLElement | null
+      if (
+        target &&
+        (["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) ||
+          target.isContentEditable)
+      )
+        return
+      e.preventDefault()
+      searchInputRef.current?.focus()
+      setSearchOpen(true)
+    }
+    const onPointerDown = (e: MouseEvent) => {
+      if (searchRef.current && !searchRef.current.contains(e.target as Node)) {
+        setSearchOpen(false)
+      }
+    }
+    window.addEventListener("keydown", onKeyDown)
+    document.addEventListener("mousedown", onPointerDown)
+    return () => {
+      window.removeEventListener("keydown", onKeyDown)
+      document.removeEventListener("mousedown", onPointerDown)
+    }
+  }, [searchItems.length])
+
+  const normalizedQuery = normalizeSearchValue(searchQuery)
+  const searchMatches = normalizedQuery
+    ? searchItems
+        .filter((item) =>
+          normalizeSearchValue(item.searchText).includes(normalizedQuery),
+        )
+        .slice(0, 8)
+    : []
   const role = actor.role
   const citizen = actor.kind === "citizen"
   const admin = role === R.admin
@@ -109,7 +175,71 @@ export default function AppChrome({
       </aside>
       <div className="main-shell">
         <header className="topbar">
-          <span className="current-unit">{actor.unitId}</span>
+          <div className="topbar-left">
+            <span className="current-unit">{actor.unitId}</span>
+            {searchItems.length > 0 && (
+              <div className="global-search" ref={searchRef}>
+                <span className="global-search-icon" aria-hidden="true">
+                  ⌕
+                </span>
+                <input
+                  ref={searchInputRef}
+                  type="search"
+                  aria-label="Tìm nhanh mã phản ánh, hồ sơ, STK, SĐT"
+                  placeholder="Tìm nhanh PA, HS, STK, SĐT... (phím /)"
+                  value={searchQuery}
+                  onFocus={() => setSearchOpen(true)}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value)
+                    setSearchOpen(true)
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") {
+                      setSearchOpen(false)
+                      searchInputRef.current?.blur()
+                    } else if (e.key === "Enter" && searchMatches[0]) {
+                      e.preventDefault()
+                      searchMatches[0].onSelect()
+                      setSearchQuery("")
+                      setSearchOpen(false)
+                    }
+                  }}
+                />
+                {searchOpen && normalizedQuery && (
+                  <div
+                    className="global-search-popover"
+                    role="listbox"
+                    aria-label="Kết quả tìm nhanh"
+                  >
+                    {searchMatches.length > 0 ? (
+                      searchMatches.map((item) => (
+                        <button
+                          key={`${item.kind}-${item.id}`}
+                          type="button"
+                          className="global-search-item"
+                          onClick={() => {
+                            item.onSelect()
+                            setSearchQuery("")
+                            setSearchOpen(false)
+                          }}
+                        >
+                          <span className="global-search-kind">{item.kind}</span>
+                          <div>
+                            <b>{item.title}</b>
+                            <small>{item.sub}</small>
+                          </div>
+                        </button>
+                      ))
+                    ) : (
+                      <div className="global-search-empty">
+                        Không tìm thấy dữ liệu trong phạm vi quyền.
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
           <div className="top-actions">
             <span className="demo-label">Dữ liệu giả lập</span>
             <AppearanceToggle />

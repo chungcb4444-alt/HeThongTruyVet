@@ -71,6 +71,7 @@ export type Operation =
       type: "create-case"
       name: string
       clusterId: string
+      note?: string
       duplicateConsent?: string
     }
   | {
@@ -645,7 +646,7 @@ export function applyOperation(
         priority: scoreClusterRisk(source).level,
         status: "Mới tạo",
         updated: time,
-        note: "",
+        note: (op.note || "").trim(),
         reportIds: source.map((r) => r.id),
         clusterId: op.clusterId,
         history: [`${time} · ${actor.name}: Tạo hồ sơ chờ phân công`],

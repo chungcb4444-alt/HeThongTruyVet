@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { Button, Card, DetailRows, EmptyState, Modal } from "./components/common"
-import AppChrome from "./components/common/AppChrome"
+import AppChrome, { type GlobalSearchItem } from "./components/common/AppChrome"
 import { deriveClusters } from "./core/clustering"
 import { applyOperation, type Operation } from "./core/operations"
 import { clusters as clusterSeeds, getAlerts, makeSampleData } from "./data/seed"
@@ -12,7 +12,7 @@ import Login from "./modules/authentication/Login"
 import CaseDetail from "./modules/cases/CaseDetail"
 import Cases from "./modules/cases/Cases"
 import { relatedSourceCases } from "./modules/cases/caseSources"
-import CreateCaseModal from "./modules/cases/CreateCaseModal"
+import CreateCaseModal, { type GraphCaseInheritedContext } from "./modules/cases/CreateCaseModal"
 import Dashboard from "./modules/dashboard/Dashboard"
 import { selectGraphData } from "./modules/graph/graphSelectors"
 import Logs from "./modules/logs/Logs"
@@ -50,6 +50,7 @@ export default function App() {
   const [selectedCluster, setSelectedCluster] = useStoredState(STORAGE_KEYS.selectedCluster, "CUM-001")
   const [selectedAlert, setSelectedAlert] = useState("CB-001")
   const [caseModal, setCaseModal] = useState(false)
+  const [caseDraftContext, setCaseDraftContext] = useState<GraphCaseInheritedContext | null>(null)
   const [alertModal, setAlertModal] = useState(false)
   const [logModal, setLogModal] = useState<LogItem | null>(null)
   const [toast, setToast] = useState("")
@@ -237,6 +238,7 @@ export default function App() {
         setCaseSection("Tổng quan")
         setSelectedCase(next.log.target)
         setCaseModal(false)
+        setCaseDraftContext(null)
         setScreen("case-detail")
       } else if (op.type === "cluster-create" || op.type === "cluster-split") {
         setSelectedCluster(next.log.target)
@@ -284,9 +286,10 @@ export default function App() {
     if (a.clusterId) setSelectedCluster(a.clusterId)
     setAlertModal(true)
   }
-  const openCreate = () => {
+  const openCreate = (context?: GraphCaseInheritedContext) => {
     if (!permit(actor, "case.create")) return notify("Chỉ cán bộ phân tích được tạo hồ sơ.", "error")
     if (!clusterReports.length) return notify("Không có nguồn cụm trong phạm vi.", "error")
+    setCaseDraftContext(context || null)
     setCaseModal(true)
   }
   const switchAccount = (id: string) => {
@@ -344,7 +347,7 @@ export default function App() {
         { time: nowISO(), user: actor.id, role: actor.role, unitId: actor.unitId, category: "Quản trị", action: "Đặt lại dữ liệu thử nghiệm", target: "Dữ liệu thử nghiệm", result: "Thành công" },
         ...logs,
       ], clusterSeeds)
-      for (const key of Object.keys(localStorage)) if (key.startsWith("scamgraph-intake:")) localStorage.removeItem(key)
+      for (const key of Object.keys(localStorage)) if (key.startsWith("scamgraph-intake:") || key.startsWith("scamgraph-graph-layout:")) localStorage.removeItem(key)
       setViewVersion((v) => v + 1)
       notify("Đã khôi phục dữ liệu; giữ nguyên nhật ký và tài khoản.")
     } catch {
@@ -384,10 +387,34 @@ export default function App() {
     </Card>
   )
 
+  const globalSearchItems: GlobalSearchItem[] = [
+    ...(screenAllowed(actor, "report-detail")
+      ? permittedReports.map((r) => ({
+          id: r.id,
+          kind: "Phản ánh" as const,
+          title: `${r.id} · ${r.title}`,
+          sub: `${r.amount} triệu · ${r.account || r.phone || r.source}`,
+          searchText: `${r.id} ${r.title} ${r.account || ""} ${r.phone || ""}`.toLowerCase(),
+          onSelect: () => openReport(r.id),
+        }))
+      : []),
+    ...(screenAllowed(actor, "case-detail")
+      ? permittedCases.map((c) => ({
+          id: c.id,
+          kind: "Hồ sơ" as const,
+          title: `${c.id} · ${c.name}`,
+          sub: `${c.status} · ${c.officer}`,
+          searchText: `${c.id} ${c.name} ${c.reportIds.join(" ")}`.toLowerCase(),
+          onSelect: () => openCase(c.id),
+        }))
+      : []),
+  ]
+
   return (
     <>
       <AppChrome
         actor={actor} activeScreen={activeScreen} accounts={accounts} accountId={accountId} dirty={dirty}
+        searchItems={globalSearchItems}
         onNavigate={go} onSwitchAccount={switchAccount} onReset={reset}
         onLogout={() => { addLog("Đăng xuất", actor.id); setLoggedIn(false) }} onFormDirty={() => setDirty(true)}
       >
@@ -421,14 +448,14 @@ export default function App() {
             </Suspense>
           ) : <EmptyState>Không có cụm liên kết trong phạm vi tài khoản.</EmptyState>)}
           {activeScreen === "alerts" && <Alerts alerts={alerts} reports={permittedReports} selectedId={selectedAlert} onOpen={openAlert} onSelectionChange={setSelectedAlert} onGraph={openGraph} allowCreate={permit(actor, "case.create")} onCreate={(id) => { if (id) setSelectedCluster(id); if (!permit(actor, "case.create")) return; setCaseModal(true) }} />}
-          {activeScreen === "cases" && (<><WorkSummary actor={actor} reports={permittedReports} cases={permittedCases} /><Cases cases={permittedCases} reports={permittedReports} canCreate={permit(actor, "case.create")} onOpen={openCase} onCreate={openCreate} /></>)}
+          {activeScreen === "cases" && (<><WorkSummary actor={actor} reports={permittedReports} cases={permittedCases} /><Cases cases={permittedCases} reports={permittedReports} canCreate={permit(actor, "case.create")} onOpen={openCase} onCreate={() => openCreate()} /></>)}
           {activeScreen === "case-detail" && (item ? <CaseDetail key={item.id} item={item} initialTab={caseSection} reports={permittedReports} actor={actor} accounts={accounts} onAction={run} onReport={openReport} onBack={() => go("cases")} onLogs={permit(actor, "logs.read") ? () => go("logs") : undefined} onDraftChange={setDirty} /> : notFound)}
           {activeScreen === "accounts" && permit(actor, "account.manage") && <AccountManager accounts={accounts} onAction={run} />}
           {activeScreen === "logs" && permit(actor, "logs.read") && <Logs logs={scopedLogs} onOpen={(l) => { if (scopedLogs.includes(l)) setLogModal(l) }} />}
         </div>
       </AppChrome>
       {toast && <div className={`toast toast-${toastType}`} role="status">{toast}</div>}
-      {caseModal && activeCluster && permit(actor, "case.create") && <CreateCaseModal key={selectedCluster} cluster={activeCluster} clusters={dynamicClusters} reportIds={clusterReports.map((r) => r.id)} reportCount={clusterReports.length} total={clusterTotal} relatedCases={relatedSourceCases(permittedCases, actor, activeCluster.id)} onOpenRelated={(id) => { setCaseModal(false); openCase(id) }} onClusterChange={setSelectedCluster} onClose={() => setCaseModal(false)} onCreate={(data) => run({ type: "create-case", name: data.name, clusterId: data.clusterId, duplicateConsent: data.duplicateConsent })} />}
+      {caseModal && activeCluster && permit(actor, "case.create") && <CreateCaseModal key={selectedCluster} cluster={activeCluster} clusters={dynamicClusters} reportIds={clusterReports.map((r) => r.id)} reportCount={clusterReports.length} total={clusterTotal} relatedCases={relatedSourceCases(permittedCases, actor, activeCluster.id)} inheritedContext={caseDraftContext} onOpenRelated={(id) => { setCaseModal(false); setCaseDraftContext(null); openCase(id) }} onClusterChange={(id) => { setCaseDraftContext(null); setSelectedCluster(id) }} onClose={() => { setCaseModal(false); setCaseDraftContext(null) }} onCreate={(data) => run({ type: "create-case", name: data.name, clusterId: data.clusterId, note: data.note, duplicateConsent: data.duplicateConsent })} />}
       {alertModal && activeAlert && screenAllowed(actor, "alerts") && <AlertDetail alert={activeAlert} reports={permittedReports} allowCreate={permit(actor, "case.create")} onClose={() => setAlertModal(false)} onGraph={() => { setAlertModal(false); if (activeAlert.clusterId) openGraph(activeAlert.clusterId) }} onCreate={() => { if (!permit(actor, "case.create")) return; setAlertModal(false); if (activeAlert.clusterId) setSelectedCluster(activeAlert.clusterId); setCaseModal(true) }} />}
       {logModal && permit(actor, "logs.read") && scopedLogs.some((l) => l === logModal) && (
         <Modal title={`Chi tiết nhật ký — ${logModal.action}`} onClose={() => setLogModal(null)}>
