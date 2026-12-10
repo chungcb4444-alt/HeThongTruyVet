@@ -26,7 +26,7 @@ import type { ReportSection } from "./modules/reports/ReportTabs"
 import RoleWork from "./RoleWork"
 import { STORAGE_KEYS, capLogs, commitStoredEntries, useStoredState } from "./storage/useStoredState"
 import type { CaseFile, Cluster, LogItem, Report, StaffAccount } from "./types/types"
-import { formatDateTime, nowISO } from "./utils/demoTime"
+import { formatDateTime, nowDate, nowISO } from "./utils/demoTime"
 import { formatHashRoute, parseHashRoute } from "./utils/hashRoute"
 import WorkSummary from "./WorkSummary"
 
@@ -34,7 +34,7 @@ const LinkGraph = lazy(() => import("./modules/graph/LinkGraph"))
 const ReportIntake = lazy(() => import("./modules/reports/ReportIntake"))
 
 export default function App() {
-  const [sampleData] = useState(() => makeSampleData())
+  const [sampleData] = useState(() => makeSampleData(nowDate()))
   const [loggedIn, setLoggedIn] = useStoredState(STORAGE_KEYS.session, false)
   const [accountId, setAccountId] = useStoredState(STORAGE_KEYS.account, () => initialAccount())
   const [accounts, setAccounts] = useStoredState<StaffAccount[]>(STORAGE_KEYS.accounts, () => migrateAccounts())
@@ -82,10 +82,11 @@ export default function App() {
     return () => window.removeEventListener("beforeunload", guard)
   }, [dirty, activeScreen])
 
-  const dynamicClusters = deriveClusters(permittedReports, clusters)
+  const currentNow = nowDate()
+  const dynamicClusters = deriveClusters(permittedReports, clusters, currentNow)
   const report = permittedReports.find((r) => r.id === selectedReport)
   const item = permittedCases.find((c) => c.id === selectedCase)
-  const alerts = getAlerts(permittedReports, dynamicClusters).filter((a) =>
+  const alerts = getAlerts(permittedReports, dynamicClusters, currentNow).filter((a) =>
     a.clusterId ? permittedReports.some((r) => r.cluster === a.clusterId) : permittedReports.some((r) => r.id === a.reportId),
   )
   const activeCluster = dynamicClusters.find((c) => c.id === selectedCluster) || dynamicClusters[0]
@@ -342,7 +343,7 @@ export default function App() {
   const reset = () => {
     if (!permit(actor, "account.manage") || !window.confirm("Khôi phục dữ liệu thử nghiệm? Nhật ký cũ được giữ lại.")) return
     try {
-      const fresh = makeSampleData()
+      const fresh = makeSampleData(nowDate())
       commit(fresh.reports.map(migrateReport), fresh.cases.map(migrateCase), accounts, [
         { time: nowISO(), user: actor.id, role: actor.role, unitId: actor.unitId, category: "Quản trị", action: "Đặt lại dữ liệu thử nghiệm", target: "Dữ liệu thử nghiệm", result: "Thành công" },
         ...logs,

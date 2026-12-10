@@ -1,0 +1,113 @@
+{
+  "fixedNowISO": "2026-12-10T03:00:00.000Z",
+  "riskCum1": {
+    "score": 93,
+    "level": "Cao",
+    "sharedEntityCount": 3,
+    "totalAmount": 45,
+    "latestReceivedAt": "2026-12-10T02:24:00.000Z",
+    "factors": [
+      [
+        "Có 3 phản ánh liên quan trong cụm",
+        "30 điểm"
+      ],
+      [
+        "Phát hiện 3 thực thể trùng khớp lặp lại",
+        "30 điểm"
+      ],
+      [
+        "Tổng thiệt hại ghi nhận 45 triệu đồng",
+        "23 điểm"
+      ],
+      [
+        "Phát sinh phản ánh mới trong 48 giờ gần nhất",
+        "10 điểm"
+      ]
+    ]
+  },
+  "derivedClusters": [
+    {
+      "id": "CUM-001",
+      "name": "Dấu hiệu giả danh ngân hàng",
+      "risk": "Cao",
+      "score": 93
+    },
+    {
+      "id": "CUM-002",
+      "name": "Giả danh cơ quan nhà nước",
+      "risk": "Cao",
+      "score": 73
+    }
+  ],
+  "alerts": [
+    {
+      "id": "CB-001",
+      "subjectId": "CUM-001",
+      "clusterId": "CUM-001",
+      "title": "Cụm có nhiều thực thể trùng khớp",
+      "level": "Cao",
+      "score": 93,
+      "description": "3 phản ánh · 3 thực thể dùng chung · 45 triệu đồng."
+    },
+    {
+      "id": "CB-002",
+      "subjectId": "CUM-002",
+      "clusterId": "CUM-002",
+      "title": "Cụm có nhiều thực thể trùng khớp",
+      "level": "Cao",
+      "score": 73,
+      "description": "3 phản ánh · 2 thực thể dùng chung · 25 triệu đồng."
+    },
+    {
+      "id": "CB-003",
+      "subjectId": "PA-008",
+      "reportId": "PA-008",
+      "title": "Số tiền phản ánh đáng chú ý",
+      "level": "Thấp",
+      "score": 36,
+      "description": "Phản ánh độc lập 30 triệu đồng cần tiếp tục theo dõi."
+    }
+  ],
+  "connectedComponents": [
+    {
+      "reportIds": [
+        "PA-001",
+        "PA-002",
+        "PA-003"
+      ],
+      "sharedEntities": [
+        {
+          "key": "account",
+          "value": "DEMO-TK-001"
+        },
+        {
+          "key": "phone",
+          "value": "DEMO-SDT-001"
+        },
+        {
+          "key": "website",
+          "value": "xacminh-demo.example"
+        }
+      ],
+      "totalAmount": 45
+    },
+    {
+      "reportIds": [
+        "PA-004",
+        "PA-006",
+        "PA-005"
+      ],
+      "sharedEntities": [
+        {
+          "key": "account",
+          "value": "DEMO-TK-002"
+        },
+        {
+          "key": "phone",
+          "value": "DEMO-SDT-002"
+        }
+      ],
+      "totalAmount": 25
+    }
+  ]
+}

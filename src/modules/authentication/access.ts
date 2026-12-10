@@ -1,3 +1,3 @@
-export * from "./accountSeeds"
-export * from "./migrations"
-export * from "./permissions"
+export * from "./accountSeeds.ts"
+export * from "./migrations.ts"
+export * from "./permissions.ts"

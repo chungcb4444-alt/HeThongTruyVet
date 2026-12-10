@@ -4,6 +4,7 @@ import {
   scoreClusterRisk,
   scoreStandaloneReport,
 } from "../../core/riskScoring"
+import { nowDate } from "../../utils/demoTime"
 import { getEntities } from "../../utils/entity"
 
 export default function AlertDetail({
@@ -27,7 +28,7 @@ export default function AlertDetail({
   const total = related.reduce((sum, report) => sum + report.amount, 0)
   const entityCount = Object.values(getEntities(related)).flat().length
   const factors = alert.clusterId
-    ? scoreClusterRisk(related).factors
+    ? scoreClusterRisk(related, nowDate()).factors
     : related[0]
       ? scoreStandaloneReport(related[0]).factors
       : [["Không có dữ liệu nguồn liên quan", "0 điểm"]]
