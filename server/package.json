@@ -12,7 +12,7 @@
     "seed": "node src/db/seed.ts",
     "typecheck": "tsc --noEmit",
     "build": "tsc --noEmit",
-    "test": "node --test tests/stage1b.test.ts"
+    "test": "node --test tests/stage1b.test.ts tests/stage2.test.ts"
   },
   "dependencies": {
     "@fastify/cookie": "^11.0.2",

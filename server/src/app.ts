@@ -6,6 +6,7 @@ import type { AppConfig } from "./config.ts"
 import type { DbConnection } from "./db/connection.ts"
 import { registerAuthRoutes } from "./routes/auth.ts"
 import { registerReadRoutes } from "./routes/read.ts"
+import { registerWriteRoutes } from "./routes/write.ts"
 
 export interface BuildAppOptions {
   db: DbConnection
@@ -93,6 +94,7 @@ export async function buildApp(
 
   registerAuthRoutes(app, { db, config, clock })
   registerReadRoutes(app, { db, config, clock })
+  registerWriteRoutes(app, { db, config, clock })
 
   return app
 }
