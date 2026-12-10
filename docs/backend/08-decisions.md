@@ -43,3 +43,18 @@ Tài liệu này ghi nhận các quyết định kỹ thuật đã chốt để 
 - **Danh sách & tìm kiếm:** Luôn trả giá trị đã che (`senderName`, `senderContact`, `people` nhạy cảm). Tìm theo số tài khoản hoặc số điện thoại **chỉ khớp chính xác sau khi chuẩn hóa** (`normalizeEntity`).
 - **Mở khóa dữ liệu (`reveal`):** Chỉ endpoint `POST /api/v1/reports/:id/reveal` trả giá trị thật sau khi kiểm tra quyền `sensitive.read` và **server tự ghi nhật ký** `"Xem thông tin đã che"`.
 - **Giao dịch & khóa lạc quan đa bản ghi:** Mỗi lệnh ghi chạy trong một giao dịch SQLite tuần tự hóa (`BEGIN IMMEDIATE`). Các lệnh chạm nhiều bản ghi (như `cluster-merge`, `cluster-split`) phải kiểm tra `version` của **tất cả** bản ghi liên quan trong cùng giao dịch; nếu lệch trả `409 Conflict`.
+
+---
+
+## 6. Bổ sung quyết định triển khai Giai đoạn 1b
+- **Tìm kiếm STK/SĐT & làm sạch log:** Tách endpoint `POST /api/v1/reports/search` nhận `account`/`phone` trong JSON body (khớp chính xác sau `normalizeEntity`) để tránh lộ STK/SĐT lên URL; đồng thời cấu hình serializer log của Fastify loại bỏ query string và các trường nhạy cảm (không ghi STK, SĐT, tên người gửi, mật khẩu vào log).
+- **Đăng nhập, rate-limit & phiên:**
+  - Sai tên đăng nhập hoặc sai mật khẩu đều trả cùng thông báo chung (`401`); chỉ báo tài khoản bị khóa (`403`) sau khi mật khẩu khớp. Rate-limit riêng cho `/api/v1/auth/login` (10 req/phút/IP).
+  - ID phiên sinh từ `crypto.randomBytes(32)`, bảng `sessions` chỉ lưu hash SHA-256; mỗi lần đăng nhập cấp phiên mới, tự dọn phiên hết hạn; cờ cookie `Secure` điều khiển qua `COOKIE_SECURE` trong `.env`.
+  - Băm mật khẩu bằng `crypto.scrypt` bất đồng bộ kèm salt 16 byte, lưu tham số `N`, `r`, `p`, `maxmem` cùng chuỗi hash.
+- **Seed an toàn:** Mật khẩu mẫu lấy từ `DEMO_DEFAULT_PASSWORD` (chỉ dùng dữ liệu giả); từ chối chạy seed khi `NODE_ENV=production`.
+- **Header an toàn & lỗi:** Tự gắn `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store` (cho `/api/*`); error handler không trả `stack` hay chi tiết SQL.
+- **Lưu trữ `data_json` + chỉ mục:** Bảng `reports`, `cases`, `clusters`, `accounts`, `logs` lưu đối tượng domain trong `data_json` kèm các cột chỉ mục (`unit_id`, `cluster_id`, `account_norm`, `phone_norm`, `website_norm`, `assigned_to`, `version`...).
+- **Danh sách trường được che (khớp `SensitiveValue` ở client):** `senderContact`, `people.email`, `socialAccount`, `people.subjectSocial`, `phone`, `account` (và che nếu xuất hiện trong `content`/`people.followUp`). Mọi phản hồi đọc kèm `version`; `GET /api/v1/reports` có `limit` mặc định `50` (tối đa `200`).
+- **Nhật ký đăng nhập/đăng xuất:** Ghi vào bảng `logs` theo đúng cấu trúc `LogItem` (`category: "Quản trị"`, `action: "Đăng nhập"` / `"Đăng xuất"` / `"Đăng nhập thất bại"`, không ghi mật khẩu hay thông tin nhạy cảm).
+- **Chạy server dev:** Dùng `node --watch src/index.ts` trực tiếp trên Node `>=24.15.0` (không cài `tsx`).
